@@ -1,0 +1,67 @@
+# Architektur – Einkaufli
+
+## Projektdefinition
+
+Einkaufli ist ein kleiner Supermarkt-Webshop. Kundinnen und Kunden sehen Lebensmittel, legen sie in den Warenkorb, wählen ein Lieferfenster und bestellen. Die Bestellung reserviert den Bestand im Lager über Kafka.
+
+## Services und Aufgaben
+
+| Service | Aufgabe | Datenbank | Port |
+|---|---|---|---|
+| `discovery` | Eureka Service Discovery | – | 8761 |
+| `gateway` | Einziger Einstiegspunkt, Routing, Authentisierung | – | 8080 |
+| `product-service` | Produkte: Name, Kategorie, Preis, Einheit | PostgreSQL | 8081 |
+| `cart-service` | Warenkorb: Produkte hinzufügen und entfernen, Summe | PostgreSQL | 8082 |
+| `order-service` | Bestellungen anlegen, Status verwalten | PostgreSQL | 8083 |
+| `inventory-service` | Lagerbestand und Reservierungen | PostgreSQL | 8084 |
+| `delivery-service` | Lieferfenster anbieten und buchen | PostgreSQL | 8085 |
+| `frontend` | Produktliste, Warenkorb, Checkout, Bestellstatus (React) | – | 3000 |
+
+## Architekturskizze
+
+```mermaid
+flowchart LR
+    FE[Frontend] --> GW[Gateway]
+    GW -. registriert/findet .-> EU[(Eureka)]
+    GW --> PS[product-service]
+    GW --> CS[cart-service]
+    GW --> OS[order-service]
+    GW --> DS[delivery-service]
+    GW --> IS[inventory-service]
+    CS -- Feign --> PS
+    OS -- Feign --> CS
+    OS -- "Feign + Circuit Breaker" --> DS
+    OS -- "order-created" --> K{{Kafka}}
+    K -- "order-created" --> IS
+    IS -- "stock-reserved" --> K
+    K -- "stock-reserved" --> OS
+    PS --- PDB[(product-db)]
+    CS --- CDB[(cart-db)]
+    OS --- ODB[(order-db)]
+    IS --- IDB[(inventory-db)]
+    DS --- DDB[(delivery-db)]
+```
+
+## Bestelldurchlauf
+
+1. Das Frontend schickt `POST /orders` an das Gateway.
+2. Das Gateway findet den `order-service` über Eureka und leitet weiter.
+3. Der `order-service` liest den Warenkorb per Feign beim `cart-service`.
+4. Der `order-service` bucht per Feign beim `delivery-service` ein Lieferfenster (mit Circuit Breaker).
+5. Die Bestellung wird gespeichert (Status `CREATED`) und das Ereignis `order-created` auf Kafka gesendet.
+6. Der `inventory-service` empfängt das Ereignis, reserviert den Bestand und sendet `stock-reserved`.
+7. Der `order-service` setzt den Status auf `CONFIRMED`.
+
+**Fehlerfall:** Ist der `delivery-service` nicht erreichbar oder zu langsam, greift der Fallback. Die Bestellung wird trotzdem angelegt, mit Status `SLOT_PENDING`.
+
+## Begründung der Datenbankwahl
+
+- **Eine Datenbank pro Service:** Die Services bleiben unabhängig. Kein Service greift direkt auf die Daten eines anderen zu, nur über REST oder Kafka.
+- **PostgreSQL:** Produkte, Bestellungen und Bestände sind strukturierte, relationale Daten. Transaktionen sind wichtig, etwa beim Reservieren von Bestand.
+- *(Optional: Redis für den Warenkorb, weil er nur temporäre Daten enthält. Falls ihr das wählt, hier begründen.)*
+
+## Wichtige Entscheide
+
+- **Kafka statt REST zum Lager:** Die Bestellung muss nicht warten, bis das Lager antwortet. Fällt das Lager aus, gehen die Ereignisse nicht verloren.
+- **Circuit Breaker zum Lieferservice:** Ein langsamer Lieferservice soll keine Bestellungen blockieren.
+- **Authentisierung nur am Gateway:** Die Services sind nur intern erreichbar.
