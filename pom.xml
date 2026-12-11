@@ -22,7 +22,9 @@
     <modules>
         <module>discovery</module>
         <module>gateway</module>
-        <!-- Future modules: product-service, cart-service, order-service,
+        <module>cart-service</module>
+        <module>order-service</module>
+        <!-- Future modules: product-service,
              inventory-service, delivery-service, e2e-tests -->
     </modules>
 
