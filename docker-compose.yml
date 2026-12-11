@@ -29,3 +29,97 @@ services:
       timeout: 10s
       retries: 10
       start_period: 15s
+
+  # One database per service: services stay independent (see docs/architektur.md)
+  product-db:
+    image: postgres:17
+    container_name: product-db
+    ports:
+      - "5433:5432"
+    environment:
+      POSTGRES_DB: product
+      POSTGRES_USER: einkaufli
+      POSTGRES_PASSWORD: einkaufli
+    volumes:
+      - product-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U einkaufli -d product"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  cart-db:
+    image: postgres:17
+    container_name: cart-db
+    ports:
+      - "5434:5432"
+    environment:
+      POSTGRES_DB: cart
+      POSTGRES_USER: einkaufli
+      POSTGRES_PASSWORD: einkaufli
+    volumes:
+      - cart-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U einkaufli -d cart"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  order-db:
+    image: postgres:17
+    container_name: order-db
+    ports:
+      - "5435:5432"
+    environment:
+      POSTGRES_DB: orders
+      POSTGRES_USER: einkaufli
+      POSTGRES_PASSWORD: einkaufli
+    volumes:
+      - order-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U einkaufli -d orders"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  inventory-db:
+    image: postgres:17
+    container_name: inventory-db
+    ports:
+      - "5436:5432"
+    environment:
+      POSTGRES_DB: inventory
+      POSTGRES_USER: einkaufli
+      POSTGRES_PASSWORD: einkaufli
+    volumes:
+      - inventory-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U einkaufli -d inventory"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  delivery-db:
+    image: postgres:17
+    container_name: delivery-db
+    ports:
+      - "5437:5432"
+    environment:
+      POSTGRES_DB: delivery
+      POSTGRES_USER: einkaufli
+      POSTGRES_PASSWORD: einkaufli
+    volumes:
+      - delivery-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U einkaufli -d delivery"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+# Named volumes: data survives "docker compose down" (deleted only with "down -v")
+volumes:
+  product-data:
+  cart-data:
+  order-data:
+  inventory-data:
+  delivery-data:
