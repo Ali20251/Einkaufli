@@ -1,0 +1,58 @@
+server:
+  port: 8083
+
+spring:
+  application:
+    name: order-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5435/orders}
+    username: ${DB_USER:einkaufli}
+    password: ${DB_PASSWORD:einkaufli}
+  jpa:
+    # Creates/updates the tables from the entities (simple, enough for a school project)
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:29092}
+    consumer:
+      group-id: order-service
+      # Read events that were sent while the service was down
+      auto-offset-reset: earliest
+  cloud:
+    openfeign:
+      client:
+        config:
+          # Give up quickly, so the circuit breaker can kick in
+          delivery-service:
+            connect-timeout: 2000
+            read-timeout: 2000
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+
+# Circuit breaker "delivery": opens after 50% failures in the last 10 calls, retries after 10s
+resilience4j:
+  circuitbreaker:
+    instances:
+      delivery:
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+  timelimiter:
+    instances:
+      delivery:
+        timeout-duration: 3s
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,circuitbreakers
+  health:
+    circuitbreakers:
+      enabled: true
+
