@@ -80,3 +80,17 @@ flowchart LR
 Warenkorb-JSON: `{ "customerId": "anna", "items": [ { "productId": 1, "productName": "Milch", "price": 1.60, "quantity": 2, "subtotal": 3.20 } ], "total": 3.20 }`
 
 Name und Preis holt der cart-service beim Hinzufügen per Feign von `GET /products/{id}` (product-service) und speichert sie mit.
+
+## REST-Schnittstelle product-service
+
+| Methode | Pfad | Body | Antwort |
+|---|---|---|---|
+| `GET` | `/products` | – | 200, Liste aller Produkte |
+| `GET` | `/products/{id}` | – | 200, Produkt; 404 wenn unbekannt (wird vom cart-service per Feign aufgerufen) |
+| `POST` | `/products` | `{ "name": "Milch", "category": "Milchprodukte", "price": 1.85, "unit": "Liter" }` | 201, neues Produkt; 400 bei leerem Namen oder Preis ≤ 0 |
+| `PUT` | `/products/{id}` | wie `POST` | 200, geändertes Produkt; 400 bei ungültigen Daten; 404 wenn unbekannt |
+| `DELETE` | `/products/{id}` | – | 204; 404 wenn unbekannt |
+
+Produkt-JSON: `{ "id": 1, "name": "Milch", "category": "Milchprodukte", "price": 1.85, "unit": "Liter" }`
+
+Bei leerer Datenbank legt der `DataSeeder` beim Start fünf Produkte an (Milch, Brot, Äpfel, Eier, Tomaten). Die Tabelle erzeugt Hibernate aus der Entity `Product` (`ddl-auto: update`), deshalb braucht es kein Flyway. Swagger UI: http://localhost:8081/swagger-ui.html
