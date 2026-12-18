@@ -65,3 +65,18 @@ flowchart LR
 - **Kafka statt REST zum Lager:** Die Bestellung muss nicht warten, bis das Lager antwortet. Fällt das Lager aus, gehen die Ereignisse nicht verloren.
 - **Circuit Breaker zum Lieferservice:** Ein langsamer Lieferservice soll keine Bestellungen blockieren.
 - **Authentisierung nur am Gateway:** Die Services sind nur intern erreichbar.
+
+## REST-Schnittstelle cart-service
+
+`customerId` ist ein beliebiger Text, der den Warenkorb benennt (z. B. `anna`).
+
+| Methode | Pfad | Body | Antwort |
+|---|---|---|---|
+| `GET` | `/cart/{customerId}` | – | 200, Warenkorb (leer: `items: []`, `total: 0`) |
+| `POST` | `/cart/{customerId}/items` | `{ "productId": 1, "quantity": 2 }` | 200, Warenkorb; 400 bei Menge ≤ 0; 404 wenn Produkt unbekannt |
+| `DELETE` | `/cart/{customerId}/items/{productId}` | – | 200, Warenkorb; 404 wenn nicht im Warenkorb |
+| `DELETE` | `/cart/{customerId}` | – | 204, Warenkorb geleert (ruft der order-service nach der Bestellung auf) |
+
+Warenkorb-JSON: `{ "customerId": "anna", "items": [ { "productId": 1, "productName": "Milch", "price": 1.60, "quantity": 2, "subtotal": 3.20 } ], "total": 3.20 }`
+
+Name und Preis holt der cart-service beim Hinzufügen per Feign von `GET /products/{id}` (product-service) und speichert sie mit.
